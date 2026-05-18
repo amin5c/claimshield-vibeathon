@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="{{ prefs.theme }}" data-accent="{{ prefs.accent }}"
+      data-compact="{{ '1' if prefs.compact else '0' }}"
+      data-animations="{{ '1' if prefs.animations else '0' }}"
+      data-safe-threshold="{{ prefs.safe_threshold }}"
+      data-high-threshold="{{ prefs.high_threshold }}">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}ClaimShield{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="{% block body_class %}{% endblock %}">
+  <div class="bg-glow" aria-hidden="true"></div>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <div class="header-brand">
+        <a class="logo" href="{{ url_for('index') }}">
+          <span class="logo-mark">CS</span>
+          ClaimShield
+        </a>
+        <span class="tagline">Healthcare fraud detection</span>
+      </div>
+      <nav class="header-nav" aria-label="Main">
+        <a href="{{ url_for('index') }}" class="nav-link">Submit</a>
+        <a href="{{ url_for('dashboard') }}" class="nav-link">Dashboard</a>
+        {% if current_user %}
+          <a href="{{ url_for('settings') }}" class="nav-link nav-icon" title="Settings">⚙</a>
+          <span class="user-chip" title="{{ current_user.email }}">{{ current_user.email }}</span>
+          <a href="{{ url_for('logout') }}" class="nav-link nav-muted">Sign out</a>
+        {% else %}
+          <a href="{{ url_for('login') }}" class="btn-header">Sign in</a>
+        {% endif %}
+      </nav>
+    </div>
+  </header>
+  <main class="wrap{% block wrap_class %}{% endblock %}">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <ul class="flash-list">
+          {% for category, message in messages %}
+            <li class="flash flash-{{ category }}">{{ message }}</li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+    {% endwith %}
+    {% block content %}{% endblock %}
+  </main>
+  {% block scripts %}{% endblock %}
+  <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
+</body>
+</html>

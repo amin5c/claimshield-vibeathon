@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}Claim #{{ claim['id'] }} · ClaimShield{% endblock %}
+{% block content %}
+{% set lvl = claim['risk_level'] or '—' %}
+{% set score = (claim['fraud_score'] or 0)|int %}
+{% set safe_t = prefs.safe_threshold %}
+{% set high_t = prefs.high_threshold %}
+<section class="hero">
+  <p class="crumb">
+    <a href="{{ url_for('index') }}">← New claim</a>
+    · <a href="{{ url_for('dashboard') }}">Dashboard</a>
+  </p>
+  <h1>Claim #{{ claim['id'] }}</h1>
+  <p class="lede">ML fraud screening result with risk breakdown.</p>
+</section>
+
+<div class="result-layout">
+  <div class="card result-card animate-in">
+    <div class="score-gauge-wrap">
+      <svg class="score-gauge" viewBox="0 0 120 120" aria-hidden="true">
+        <circle class="gauge-bg" cx="60" cy="60" r="52" />
+        <circle class="gauge-fill risk-{{ (lvl|lower)|replace(' ', '-') }}" cx="60" cy="60" r="52"
+                data-score="{{ score }}"
+                style="stroke-dasharray: 327; stroke-dashoffset: {{ 327 - (327 * score / 100) }};" />
+      </svg>
+      <div class="gauge-center">
+        <strong>{{ score }}</strong>
+        <span>/ 100</span>
+      </div>
+    </div>
+    <div class="result-meta">
+      <span class="risk-badge risk-{{ (lvl|lower)|replace(' ', '-') }}">{{ lvl }}</span>
+      <p class="result-verdict">
+        {% if score >= high_t %}High fraud risk — recommend manual review.
+        {% elif score >= safe_t %}Moderate risk — verify billing details.
+        {% else %}Low risk — within expected parameters.{% endif %}
+      </p>
+    </div>
+  </div>
+
+  <div class="card result-details animate-in">
+    <h2 class="section-title">Claim details</h2>
+    <dl class="result-dl">
+      <div><dt>Member</dt><dd>{{ claim['member_id'] }}</dd></div>
+      <div><dt>Amount</dt><dd>${{ '%.2f'|format(claim['amount']) }}</dd></div>
+      <div><dt>Service date</dt><dd>{{ claim['service_date'] }}</dd></div>
+      <div><dt>Diagnosis</dt><dd>{{ claim['diagnosis'] }}</dd></div>
+      <div><dt>Treatment</dt><dd>{{ claim['treatment'] }}</dd></div>
+      <div><dt>Submitted</dt><dd class="cell-muted">{{ claim['created_at'] }}</dd></div>
+    </dl>
+    <div class="explain">
+      <h2>Explanation</h2>
+      <p>{{ claim['explanation'] or 'No explanation stored.' }}</p>
+    </div>
+    <div class="result-actions">
+      <a class="btn-ghost" href="{{ url_for('index') }}">Submit another</a>
+      <a class="btn-primary btn-inline" href="{{ url_for('dashboard') }}">Open dashboard</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

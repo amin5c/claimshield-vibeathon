@@ -1,0 +1,193 @@
+{% extends "base.html" %}
+{% block title %}Dashboard · ClaimShield{% endblock %}
+{% block wrap_class %} wrap-wide{% endblock %}
+{% block content %}
+<section class="hero">
+  <div class="hero-badge">Analytics</div>
+  <h1>Claims dashboard</h1>
+  <p class="lede">Monitor fraud scores, filter by risk, and drill into flagged claims.</p>
+</section>
+
+{% if claims|length == 0 %}
+  <div class="empty-state card animate-in">
+    <div class="empty-icon">📋</div>
+    <h2>No claims yet</h2>
+    <p>Submit your first claim to populate charts and risk analytics.</p>
+    <a class="btn-primary btn-inline" href="{{ url_for('index') }}">Submit a claim</a>
+  </div>
+{% else %}
+  <div class="kpi-row animate-in">
+    <div class="kpi-card">
+      <span class="kpi-label">Total claims</span>
+      <strong class="kpi-value">{{ stats.total }}</strong>
+    </div>
+    <div class="kpi-card kpi-warn">
+      <span class="kpi-label">Flagged</span>
+      <strong class="kpi-value">{{ stats.flagged }}</strong>
+    </div>
+    <div class="kpi-card">
+      <span class="kpi-label">Total billed</span>
+      <strong class="kpi-value">${{ '{:,.0f}'.format(stats.total_amount) }}</strong>
+    </div>
+    <div class="kpi-card">
+      <span class="kpi-label">Highest score</span>
+      <strong class="kpi-value">{{ stats.highest_score }}</strong>
+    </div>
+  </div>
+
+  <div class="filter-bar card animate-in" data-default-filter="{{ prefs.dashboard_filter }}">
+    <span class="filter-label">Filter:</span>
+    <button type="button" class="filter-chip active" data-filter="all">All</button>
+    <button type="button" class="filter-chip" data-filter="safe">Safe</button>
+    <button type="button" class="filter-chip" data-filter="suspicious">Suspicious</button>
+    <button type="button" class="filter-chip" data-filter="high">High Risk</button>
+    <button type="button" class="filter-chip" data-filter="flagged">Flagged</button>
+  </div>
+
+  <div class="chart-row card animate-in">
+    <div class="chart-box">
+      <h2 class="section-title">Risk mix</h2>
+      <canvas id="chartRisk" height="220"></canvas>
+    </div>
+    <div class="chart-box">
+      <h2 class="section-title">Fraud score (recent)</h2>
+      <canvas id="chartScores" height="220"></canvas>
+    </div>
+  </div>
+
+  <section class="card dash-section animate-in">
+    <h2 class="section-title">Suspicious &amp; high risk ({{ flagged|length }})</h2>
+    {% if flagged|length == 0 %}
+      <p class="empty-inline">None right now — looking good.</p>
+    {% else %}
+      <div class="table-scroll">
+        <table class="data-table" id="flaggedTable">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Member</th>
+              <th>Amount</th>
+              <th>Treatment</th>
+              <th>Risk</th>
+              <th>Score</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for c in flagged %}
+            <tr data-risk="{{ (c['risk_level'] or '')|lower }}">
+              <td>{{ c['id'] }}</td>
+              <td>{{ c['member_id'] }}</td>
+              <td>${{ '%.2f'|format(c['amount']) }}</td>
+              <td class="cell-muted">{{ c['treatment'][:28] }}{% if c['treatment']|length > 28 %}…{% endif %}</td>
+              <td>
+                {% set lvl = c['risk_level'] or '—' %}
+                <span class="risk-badge risk-{{ (lvl|lower)|replace(' ', '-') }}">{{ lvl }}</span>
+              </td>
+              <td>{{ (c['fraud_score'] or 0)|int }}</td>
+              <td><a class="table-link" href="{{ url_for('claim_result', claim_id=c['id']) }}">View</a></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% endif %}
+  </section>
+
+  <section class="card dash-section animate-in">
+    <h2 class="section-title">All claims (<span id="visibleCount">{{ claims|length }}</span>)</h2>
+    <div class="table-scroll">
+      <table class="data-table" id="claimsTable">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Member</th>
+            <th>Amount</th>
+            <th>Service</th>
+            <th>Risk</th>
+            <th>Score</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for c in claims %}
+          <tr data-risk="{{ (c['risk_level'] or '')|lower|replace(' ', '-') }}">
+            <td>{{ c['id'] }}</td>
+            <td>{{ c['member_id'] }}</td>
+            <td>${{ '%.2f'|format(c['amount']) }}</td>
+            <td class="cell-muted">{{ c['service_date'] }}</td>
+            <td>
+              {% set lvl = c['risk_level'] or '—' %}
+              {% if lvl == '—' %}
+                <span class="cell-muted">—</span>
+              {% else %}
+                <span class="risk-badge risk-{{ (lvl|lower)|replace(' ', '-') }}">{{ lvl }}</span>
+              {% endif %}
+            </td>
+            <td>{{ (c['fraud_score'] or 0)|int }}</td>
+            <td><a class="table-link" href="{{ url_for('claim_result', claim_id=c['id']) }}">View</a></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if claims|length > 0 %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+(function () {
+  const root = document.documentElement;
+  const accent = getComputedStyle(root).getPropertyValue("--accent").trim() || "#38bdf8";
+  const grid = getComputedStyle(root).getPropertyValue("--border").trim() || "#2d3a4d";
+  const text = getComputedStyle(root).getPropertyValue("--text").trim() || "#e8eef6";
+  const riskColors = {
+    "Safe": "rgba(74, 222, 128, 0.75)",
+    "Suspicious": "rgba(251, 191, 36, 0.85)",
+    "High Risk": "rgba(251, 113, 133, 0.85)",
+    "Unknown": "rgba(148, 163, 184, 0.7)"
+  };
+  const labels = {{ chart_risk.labels | tojson }};
+  const values = {{ chart_risk.counts | tojson }};
+  const bg = labels.map(function (l) { return riskColors[l] || riskColors["Unknown"]; });
+
+  new Chart(document.getElementById("chartRisk"), {
+    type: "doughnut",
+    data: { labels: labels, datasets: [{ data: values, backgroundColor: bg, borderColor: grid, borderWidth: 1 }] },
+    options: {
+      plugins: { legend: { labels: { color: text } } },
+      maintainAspectRatio: false
+    }
+  });
+
+  const slabels = {{ chart_scores.labels | tojson }};
+  const scores = {{ chart_scores.scores | tojson }};
+  new Chart(document.getElementById("chartScores"), {
+    type: "bar",
+    data: {
+      labels: slabels,
+      datasets: [{
+        label: "Fraud score",
+        data: scores,
+        backgroundColor: "color-mix(in srgb, var(--accent) 55%, transparent)",
+        borderColor: "var(--accent)",
+        borderWidth: 1,
+        borderRadius: 6
+      }]
+    },
+    options: {
+      scales: {
+        x: { ticks: { color: text, maxRotation: 45, minRotation: 0 }, grid: { color: grid } },
+        y: { min: 0, max: 100, ticks: { color: text }, grid: { color: grid } }
+      },
+      plugins: { legend: { display: false } },
+      maintainAspectRatio: false
+    }
+  });
+})();
+</script>
+{% endif %}
+{% endblock %}

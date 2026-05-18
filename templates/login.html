@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Sign in · ClaimShield{% endblock %}
+{% block body_class %}auth-page{% endblock %}
+{% block content %}
+<div class="auth-shell">
+  <div class="auth-card card">
+    <div class="auth-icon" aria-hidden="true">🛡</div>
+    <h1>Welcome back</h1>
+    <p class="auth-lede">Sign in with your work email to submit and review claims.</p>
+
+    <form class="auth-form" method="post" action="{{ url_for('login', next=next) }}">
+      <input type="hidden" name="next" value="{{ next }}">
+      <label>
+        Email
+        <input type="email" name="email" required autocomplete="email"
+               value="{{ email or '' }}" placeholder="you@hospital.org">
+      </label>
+      <label>
+        Password
+        <input type="password" name="password" required autocomplete="current-password"
+               placeholder="••••••••">
+      </label>
+      <button type="submit" class="btn-primary">Sign in</button>
+    </form>
+
+    <p class="auth-foot">
+      No account?
+      <a href="{{ url_for('register', next=next) }}">Create one</a>
+    </p>
+    <p class="auth-demo">Demo: <code>demo@claimshield.com</code> / <code>demo123</code></p>
+  </div>
+</div>
+{% endblock %}
